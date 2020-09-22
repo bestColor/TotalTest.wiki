@@ -1,0 +1,66 @@
+
+## 1. 工程配置
+### 1.1 配置 App Transport Security (ATS)
+
+在 TARGETS - Info 中，添加关键字 NSAppTransportSecurity，类型为 Dictionary。添加后，在NSAppTransportSecurity下，再添加关键字 NSAllowsArbitraryLoads ，类型为 Boolean，值设为YES。
+
+### 1.2 配置 Info.plist
+
+本项目需要使用到设备的麦克风和摄像头，需要在项目的 info.plist 中配置以下 key 值：
+```
+* Privacy - Microphone Usage Description
+* Privacy - Camera Usage Description
+```
+
+## 2. pod集成
+本文是根据附加demo来介绍SDK集成，通过查看demo可了解更多详细功能。
+
+本项目支持cocoapods安装，只需要将如下代码添加到Podfile中:
+```
+    pod 'MZCoreSDKLibrary','2.4.0' #盟主SDK的核心依赖库
+    pod 'MZMediaSDK','2.4.0' #盟主业务组件，如需使用业务请求功能，请添加此行代码
+    pod 'MZPlayerSDK','2.4.0' #盟主播放器组件，如需播放器功能，请添加此行代码
+    pod 'MZPushFlowSDK','2.3.0' #盟主推流组件，如需直播功能，请添加此行代码
+    pod 'MZDownLoaderSDK','2.4.0' #盟主下载器的组件，如需下载功能，请添加此行代码
+    pod 'MZChatSDK','2.4.0'#盟主聊天消息组件
+```
+执行pod install或pod update，如若找不到库，请执行pod repo update，进行本地库更新。
+
+## 3. 可能遇见的问题
+- 如果在pod过程中，出现以下问题，请再一次pod。
+```
+[!] Error installing MZPlayerSDK
+[!] /usr/bin/git clone https://github.com/mengzhuSDK/MZPlayerSDK-iOS.git /var/folders/zt/3ltkh8v135zb6clbwhzn52b80000gn/T/d20200903-89334-11b3di4 --template= --single-branch --depth 1 --branch 2.3.0
+
+Cloning into '/var/folders/zt/3ltkh8v135zb6clbwhzn52b80000gn/T/d20200903-89334-11b3di4'...
+error: RPC failed; curl 18 transfer closed with outstanding read data remaining
+fatal: the remote end hung up unexpectedly
+fatal: early EOF
+fatal: unpack-objects failed
+```
+- SDK2.4版本独立出来MZChatSDK聊天和消息组件，如果是低版本需要更新到2.4版本及以上的，需要添加MZChatSDK组件并引用。
+- 获取历史记录的方法由 MZSDKBusinessManager 移动到 MZChatApiManager 里，请在请求历史聊天记录的时候，将 MZSDKBusinessManager 改成  MZChatApiManager
+```
+/// 请求历史消息
+/// @param ticketId 活动ID
+/// @param offset 请求位置
+/// @param limit 请求条数
+/// @param last_id 最后一条消息的消息ID
+/// @param success 成功返回
+/// @param failure 错误返回
++(void)reqChatHistoryWith:(NSString *)ticketId offset:(NSInteger)offset limit:(NSInteger)limit last_id:(NSString *)last_id success:(void(^)(NSMutableArray *responseObject))success failure:(void(^)(NSError * error))failure;
+
+//old
+[MZSDKBusinessManager reqChatHistoryWith:self.activity.ticket_id offset:self.dataArray.count limit:20 last_id:dataModel.id success:^(id responseObject) {
+
+} failure:^(NSError *error) {
+
+}];
+
+//new
+[MZChatApiManager reqChatHistoryWith:self.activity.ticket_id offset:self.dataArray.count limit:20 last_id:dataModel.id success:^(id responseObject) {
+
+} failure:^(NSError *error) {
+
+}];
+```
