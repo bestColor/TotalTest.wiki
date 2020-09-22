@@ -63,4 +63,3 @@ fatal: unpack-objects failed
 
 }];
 ```
-- SDK2.4版本独立出来MZChatSDK聊天和消息组件，如果是低版本需要更新到2.4版本及以上的，需要添加MZChatSDK组件并引用。
