@@ -22,7 +22,7 @@
     pod 'MZPlayerSDK','2.4.0' #盟主播放器组件，如需播放器功能，请添加此行代码
     pod 'MZPushFlowSDK','2.3.0' #盟主推流组件，如需直播功能，请添加此行代码
     pod 'MZDownLoaderSDK','2.4.0' #盟主下载器的组件，如需下载功能，请添加此行代码
-    pod 'MZChatSDK','2.4.0'#盟主聊天消息组件
+    pod 'MZChatSDK','2.4.0'#盟主聊天消息组件，2.4.0版本及以上才有此组件，低于2.4.0不需要引入此组件
 ```
 执行pod install或pod update，如若找不到库，请执行pod repo update，进行本地库更新。
 
@@ -38,8 +38,7 @@ fatal: the remote end hung up unexpectedly
 fatal: early EOF
 fatal: unpack-objects failed
 ```
-- SDK2.4版本独立出来MZChatSDK聊天和消息组件，如果是低版本需要更新到2.4版本及以上的，需要添加MZChatSDK组件并引用。
-- 获取历史记录的方法由 MZSDKBusinessManager 移动到 MZChatApiManager 里，请在请求历史聊天记录的时候，将 MZSDKBusinessManager 改成  MZChatApiManager
+- SDK2.4版本独立出来 MZChatSDK 组件，如果是低版本更新到2.4版本及以上的，需要添加 MZChatSDK 组件并引用。并且获取聊天历史记录的方法由 MZSDKBusinessManager 移动到 MZChatApiManager 里。
 ```
 /// 请求历史消息
 /// @param ticketId 活动ID
@@ -50,17 +49,18 @@ fatal: unpack-objects failed
 /// @param failure 错误返回
 +(void)reqChatHistoryWith:(NSString *)ticketId offset:(NSInteger)offset limit:(NSInteger)limit last_id:(NSString *)last_id success:(void(^)(NSMutableArray *responseObject))success failure:(void(^)(NSError * error))failure;
 
-//old
+///2.4版本以下的获取历史记录的方法
 [MZSDKBusinessManager reqChatHistoryWith:self.activity.ticket_id offset:self.dataArray.count limit:20 last_id:dataModel.id success:^(id responseObject) {
 
 } failure:^(NSError *error) {
 
 }];
 
-//new
+///2.4版本及以上的获取历史记录的方法
 [MZChatApiManager reqChatHistoryWith:self.activity.ticket_id offset:self.dataArray.count limit:20 last_id:dataModel.id success:^(id responseObject) {
 
 } failure:^(NSError *error) {
 
 }];
 ```
+- SDK2.4版本独立出来MZChatSDK聊天和消息组件，如果是低版本需要更新到2.4版本及以上的，需要添加MZChatSDK组件并引用。
