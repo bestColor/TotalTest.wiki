@@ -1,162 +1,141 @@
-## 概述
-盟主下载器是一款可以下载m3u8视频到本地的下载器。根据播放地址自动解析视频的所有ts切片，并进行多线程下载，下载完毕后可使用盟主播放器进行播放（播放器使用请参照 5. 播放器）。具体可下载demo查看示例。
+## 聊天和消息
+MZChatKitManager是聊天的管理类，直播间内所有消息包括控制消息也通过此类来接受和发送。
 
-## 快速集成
-- cocoapods集成
+### 消息使用
+- 开启消息通道
 ```objective-c
-* pod 'MZDownLoaderSDK','2.4.0'#如需使用后台下载功能，请在工程的Background Modes里选中Audio
+MZChatKitManager *chatKitManager = [[MZChatKitManager alloc] init];
+chatKitManager.delegate = self;
+[chatKitManager startTimelyChar:self.playInfo.ticket_id receive_url:self.playInfo.chat_config.receive_url srv:self.playInfo.msg_config.msg_online_srv token:self.playInfo.msg_config.msg_token];
 ```
-
-## 功能使用
-```
-// 可自行控制播放器
-@property (nonatomic, strong, readonly) AVAudioPlayer *player;//后台常驻音乐播放器
-
-// 进入后台是否支持下载，默认是支持
-[[MZDownLoaderCenter shareInstanced] setBackgroundModeSupportDownLoad:YES];
-
-// 通过下载地址判断任务是否存在
-[[MZDownLoaderCenter shareInstanced] taskExits:url];
-
-// 添加下载任务
-[[MZDownLoaderCenter shareInstanced] addDownloadWithM3u8URL:[NSURL URLWithString:list[index]] completeBlock:^(MZDownLoader *downloader, NSString *errorString) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (errorString) {
-             NSLog(@"errorString = %@",errorString);
-        } else {
-            [self.dataArray insertObject:downloader atIndex:0];
-            [self reloadTableData];
-            // 开始/继续下载
-            [[MZDownLoaderCenter shareInstanced] start:downloader];
-        }
-    });
+- 发送消息
+```objective-c
+[MZChatKitManager sendText:text host:host token:token userID:self.playInfo.chat_uid userNickName:[MZUserServer currentUser].nickName userAvatar:[MZUserServer currentUser].avatar isBarrage:isBarrage success:^(MZLongPollDataModel *msgModel) {
+    NSLog(@"发送成功");
+} failure:^(NSError *error) {
+    NSLog(@"发送失败");
 }];
-
-// 暂停下载任务
-[[MZDownLoaderCenter shareInstanced] pause:downloader];
-
-// 删除下载任务
-[[MZDownLoaderCenter shareInstanced] cancel:loader];
-
-// 开始所有任务
-[[MZDownLoaderCenter shareInstanced] startAll];
-
-// 暂停所有任务
-[[MZDownLoaderCenter shareInstanced] pauseAll];
-
-// 给指定任务添加进度和状态监听
-[[MZDownLoaderCenter shareInstanced] addDelegateWithTarget:self loader:self.loader];
-
-// 移除任务代理
-[[MZDownLoaderCenter shareInstanced] removeDelegateWithLoader:loader];
-
-// 获取任务的本地播放地址
-[[MZDownLoaderCenter shareInstanced] getLocalPlayM3U8URLString:self.loader handle:^(NSString * _Nonnull m3u8URLString, NSString * _Nonnull errorString) {
-    if (errorString.length) {
-        NSLog(@"errorString = %@",errorString);
-    } else {
-        self.playVC = [[PlayerViewController alloc] init];
-        self.playVC.mvUrl = m3u8URLString;
-        [[self viewController] presentViewController:self.playVC animated:YES completion:nil];
-        return;
-    }
-}];
-
-/// 获取某个任务的状态
-MZDownLoaderState taskState = [[MZDownLoaderCenter shareInstanced] getTaskState:loader];
-
-// 获取某个任务的大小 返回文件大小字符串 eg. 3.5M（只有下载完成才会获取到）
-NSString *fileSize = [[MZDownLoaderCenter shareInstanced] getFileSize:loader];
-
-// 通过模型获取任务的m3u8的下载地址
-NSString *taskURLString = [[MZDownLoaderCenter shareInstanced] getTaskM3U8DownLoadURLString:loader];
-
-// 获取某个任务的当前缓存进度
-double taskProgress = [[MZDownLoaderCenter shareInstanced] getTaskCacheProgress:loader];
-
 ```
-## MZDownLoaderCenter 下载代理
+- 关闭消息通道
+```objective-c
+[self.chatKitManager closeSocketIO];
 ```
-/**
- 单个任务下载成功
+
+### MZChatKitManager API
+```objective-c
+///发送聊天信息
+ + (void)sendText:(NSString *)msgText host:(NSString *)hostUrl token:(NSString *)token userID:(NSString*)userID userNickName:(NSString*)userNickName userAvatar:(NSString*)userAvatar isBarrage:(BOOL)isBarrage success:(void(^)(MZLongPollDataModel * msgModel))success failure:(void(^)(NSError * error))failure;
+
+///启动即时消息及socket
+- (void)startTimelyChar:(NSString *)ticket_id receive_url:(NSString *)receive_url srv:(NSString *)srv token:(NSString *)token;
+
+///关闭Socket
+- (void)closeSocketIO;
+```
+
+### MZChatApiManager API
+```objective-c
+/// 请求历史消息
+/// @param ticketId 活动ID
+/// @param offset 请求位置
+/// @param limit 请求条数
+/// @param last_id 最后一条消息的消息ID
+/// @param success 成功返回
+/// @param failure 错误返回
++(void)reqChatHistoryWith:(NSString *)ticketId offset:(NSInteger)offset limit:(NSInteger)limit last_id:(NSString *)last_id success:(void(^)(NSMutableArray *responseObject))success failure:(void(^)(NSError * error))failure;
+```
+
+MZChatKitDelegate回调介绍
+```objective-c
+/*!
+ 参会人数发生变化
  */
-- (void)downloaderFinished:(MZDownLoader *)download;
-/**
- 单个任务下载失败
+-(void)activityOnlineNumberdidchange:(NSString *)onlineNo;
+/*!
+ 礼物数发生变化
  */
-- (void)downloaderFailed:(MZDownLoader *)download;
-/**
- 单个任务的下载进度
+-(void)activityOnlineNumGiftchange:(NSString *)onlineGiftMoney;
+/*!
+收到一条新消息，消息类型请参考 (MsgType枚举) msg.event
  */
-- (void)downloader:(MZDownLoader *)download Progress:(double)progess;
-/**
- 单个任务下载开始/继续
+-(void)activityGetNewMsg:(MZLongPollDataModel *)msg;
+/*!
+ 收到一条全局的礼物消息
  */
-- (void)downloaderStart:(MZDownLoader *)download;
-/**
- 单个任务下载暂停
+-(void)activityGetGiftMsg:(MZLongPollDataModel *)msg;
+/*!
+ 收到被踢出信息
  */
-- (void)downloaderPause:(MZDownLoader *)download;
+-(void)activityGetKickoutMsg:(MZLongPollDataModel *)msg;
+/*!
+ 问答系统，我的问答收到一条新的回复
+ */
+-(void)activityGetNewReplyMsg:(MZLongPollDataModel *)msg;
 ```
 
-## MZDownLoaderCenter 任务状态
+MsgType 收到消息类型
 ```
-typedef enum : NSUInteger {
-    MZDownLoaderState_Wait = 0,//等待
-    MZDownLoaderState_Downloading,//下载
-    MZDownLoaderState_Pause,//暂停
-    MZDownLoaderState_Finish,//完成
-    MZDownLoaderState_Fail,//失败
-    MZDownLoaderState_Stop,//停止
-} MZDownLoaderState;
+typedef NS_ENUM(NSUInteger, MsgType) {
+    //直播、观看公用
+    MsgTypeOnline,    //上线消息
+    MsgTypeOffline,   //下线消息
+    MsgTypeOtherChat, //他人发的聊天消息
+    MsgTypeMeChat,    //自己发的聊天消息
+    MsgTypeNotice,    //系统公告
+    MsgTypeGoodsUrl,  //商品链接
+    MsgTypeLiveTip,    //直播提示
+
+    //观看端(看直播)
+    MsgTypeLiveStart,     //直播开始
+    MsgTypeChannelLiveStart,     //频道开始新直播
+    MsgTypeLiveOver,      //直播中途结束
+    MsgTypeRelayRecordOver, //转播回放结束
+    MsgTypeKickout,       //踢出用户
+    MsgTypeDisableChat,   //用户禁言
+    MsgTypeAbleChat,      //取消禁言
+    MsgTypeAllowPublicChat,  //允许公开聊天
+    MsgTypeForbidPublicChat, //禁止公开聊天(除主播、嘉宾、助理之外，其他人不显示聊天类消息)
+    MsgTypeAudienceChange,//观看人数变化uv
+
+    //其他命令
+    MsgTypeOther,
+
+    //收到历史消息 的时间标签
+    MsgTypeHistoryRecordLabel,
+    MsgTypeLiveReallyEnd,//直播真正结束
+    MsgTypeLiveForbidden,
+    //开启关闭投票
+    MsgTypeVoteStart,
+    MsgTypeVoteEnd,
+
+    
+    //允许查看历史消息
+    MsgTypeAllowShowHistoryMsg,//不需要实时的
+    //禁止查看历史消息
+    MsgTypeForbidShowHistoryMsg,
+
+    MsgTypeLiveRoomAllowUserChatMsg,//禁止单个用户发言
+    MsgTypeLiveRoomForbidUserChatMsg,//解除单个用户禁言
+    MsgTypeLiveRoomNoticeUpdataMsg,//频道更新公告
+    MsgTypeGlobalFunctionMsg,//活动页面全局功能配置更新消息通知
+    MsgTypeWebinarFunctionMsg,//活动页面单场活动配置更新消息通知
+    MsgTypeTipSignInWebViewMsg,//强制弹签到的webView的消息通知
+
+    MsgTypeNewReplyMsg,//我的问答有一条新回复
+    MsgTypePlay,//点击开始播放或者自动开始播放（{tid:1001526, speed:1.25} 直播的speed恒为1）
+    MsgTypeEnd,//点击暂停或者（视频/直播）结束 1001526
+};
 ```
+## MZEmoji表情 - 盟主 的开源组件
+使用下方代码，可以很方便的集成ZMEmojiLabel类，此类提供了常用的表情和解析Label，可以让你的APP很快速的拥有表情沟通能力。
 
-## MZDownLoaderCenter 任务列表管理的方法
+另外如果需要修改自己的表情，可以在pod下来的MZEmojiLabel.bundle里替换或添加自己的表情
 ```
-// 获取所有任务
-self.dataArray = [[MZDownLoaderCenter shareInstanced] getAllTask];
-[self.tableView reloadData];
-
-// 分页获取所有任务
-self.dataArray = [[MZDownLoaderCenter shareInstanced] getAllTaskWithPage:1 number:10];
-[self.tableView reloadData];
-
-// 获取所有完成的任务
-self.dataArray = [[MZDownLoaderCenter shareInstanced] getAllCompleteTask];
-[self.tableView reloadData];
-
-// 分页获取所有已完成的任务
-self.dataArray = [[MZDownLoaderCenter shareInstanced] getAllCompleteTaskWithPage:1 number:10];
-[self.tableView reloadData];
-
-// 获取所有未完成的任务
-self.dataArray = [[MZDownLoaderCenter shareInstanced] getAllNotCompleteTask];
-[self.tableView reloadData];
-
-// 分页获取所有未完成的任务
-self.dataArray = [[MZDownLoaderCenter shareInstanced] getAllNotCompleteTaskWithPage:1 number:10];
-[self.tableView reloadData];
+pod 'MZEmojiLabel', '~> 1.1.4'
 ```
-## 常见问题
-- 是否支持后台下载？
-
-下载器采用后台播放无声音乐方式进行后台保活，如需使用后台下载功能，请在工程的Background Modes里选中Audio。
+- demo里的表情键盘采用了源码形式，具体可参考MZFacialView和MZFaceKeyboard类。
+- 通过MZEmojiLabel的getEmojiBundle方法可以获取到表情资源，方便自定义各种键盘
 ```
-// 进入后台是否支持下载，默认是支持
-[[MZDownLoaderCenter shareInstanced] setBackgroundModeSupportDownLoad:YES];//YES为支持
-```
-
-- 后台常驻逻辑?
-
-```
-1，无任务或者任务未开始 - 进入后台程序停止。
-
-2，有任务正在下载 - 如果支持后台下载，将后台长驻，直到所有任务下载完成，程序自动停止。如果不支持后台下载，程序直接停止。
-```
-
-- 播放下载好的视频的注意事项
-
-再使用盟主播放器的时候，有个isLive字段来区分是直播还是回放视频，如果播放下载好的视频，请将此字段设置为YES。比如：
-```
-self.playerManager = [[MZPlayerManager alloc]initWithContentURL:self.url movieModel:self.movieModel frame:self.view.bounds isLive:YES];
+/// 获取pod下来的表情资源，方便自己使用
++ (NSBundle *)getEmojiBundle;
 ```
